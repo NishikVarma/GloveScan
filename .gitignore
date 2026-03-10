@@ -1,0 +1,31 @@
+@"
+# Python
+.venv/
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+.Python
+*.egg-info/
+dist/
+build/
+
+# uv
+uv.lock
+
+# Model weights (too large for git)
+*.pt
+*.onnx
+*.weights
+
+# IDE
+.vscode/settings.json
+.idea/
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Logs
+*.log
+"@ | Out-File -Encoding utf8 .gitignore
