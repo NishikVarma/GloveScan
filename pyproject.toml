@@ -1,0 +1,26 @@
+[project]
+name = "smart-sensing-glove"
+version = "0.1.0"
+description = "Wearable glove with flex sensors, YOLO object detection, and 3D visualization"
+requires-python = ">=3.11"
+dependencies = [
+    "opencv-python",
+    "mediapipe==0.10.9",
+    "numpy",
+    "pygame",
+    "PyOpenGL",
+    "PyOpenGL-accelerate",
+    "ultralytics",
+]
+
+[tool.uv.sources]
+torch = { index = "pytorch-cu130" }
+torchvision = { index = "pytorch-cu130" }
+
+[[tool.uv.index]]
+name = "pytorch-cu130"
+url = "https://download.pytorch.org/whl/cu130"
+explicit = true
+
+[project.scripts]
+glove = "main:main"

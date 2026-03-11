@@ -1,0 +1,83 @@
+$ignoreContent = @'
+# Byte-compiled / optimized / DLL files
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+env/
+build/
+develop-eggs/
+dist/
+downloads/
+eggs/
+.eggs/
+lib/
+lib64/
+parts/
+sdist/
+var/
+wheels/
+pip-wheel-metadata/
+share/python-wheels/
+*.egg-info/
+.installed.cfg
+*.egg
+MANIFEST
+
+# Virtual Environments - CRITICAL
+venv/
+.venv/
+ENV/
+env.bak/
+venv.bak/
+
+# Project Specific Large Binaries
+CP210x/
+flex_cali/
+glove_firmware/
+*.exe
+*.zip
+*.dll
+*.cat
+*.inf
+
+# Machine Learning Models (YOLO/Torch)
+*.pt
+*.pth
+*.onnx
+*.weights
+yolov8*.pt
+
+# Unit test / coverage reports
+htmlcov/
+.tox/
+.nox/
+.coverage
+.coverage.*
+.cache
+nosetests.xml
+coverage.xml
+*.cover
+*.py,cover
+.hypothesis/
+.pytest_cache/
+
+# Environments
+.env
+.venv
+env/
+venv/
+ENV/
+env.bak/
+venv.bak/
+
+# IDEs
+.vscode/
+.idea/
+*.swp
+*.swo
+'@
+
+# This command creates the file with UTF-8 encoding (no BOM) which Git prefers
+[System.IO.File]::WriteAllLines("$(Get-Location)\.gitignore", $ignoreContent)

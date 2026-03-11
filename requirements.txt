@@ -1,0 +1,24 @@
+# Smart Sensing Glove — Python dependencies
+# Install with:
+#   uv pip install -r requirements.txt
+#   uv pip install torch torchvision --index-url https://download.pytorch.org/whl/cu130
+
+# Computer vision
+opencv-python
+
+# YOLO object detection
+ultralytics
+
+# 3D rendering
+pygame
+PyOpenGL
+PyOpenGL-accelerate
+
+# Numerics
+numpy
+
+# PyTorch — install separately with the correct CUDA index (see above)
+# CPU-only fallback (if no GPU):
+#   uv pip install torch torchvision
+# CUDA 13.0 (recommended):
+#   uv pip install torch torchvision --index-url https://download.pytorch.org/whl/cu130
