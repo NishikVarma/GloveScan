@@ -1,0 +1,14 @@
+{
+  "classes": [
+    "ball",
+    "book",
+    "bottle",
+    "can",
+    "cup",
+    "pen",
+    "phone",
+    "remote",
+    "scissors"
+  ],
+  "num_classes": 9
+}

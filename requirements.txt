@@ -9,14 +9,17 @@ opencv-python
 # YOLO object detection
 ultralytics
 
-# 3D rendering
+# 3D rendering & mesh handling
 pygame
 PyOpenGL
 PyOpenGL-accelerate
+trimesh
+objaverse
 
 # Numerics
 numpy
 
+onnxruntime 
 # PyTorch — install separately with the correct CUDA index (see above)
 # CPU-only fallback (if no GPU):
 #   uv pip install torch torchvision

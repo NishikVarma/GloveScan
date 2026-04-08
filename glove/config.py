@@ -1,6 +1,3 @@
-"""
-config.py — all constants, YOLO map, and shared state
-"""
 import threading
 
 # ── Window / stream settings ──────────────────────────────────────────────────
@@ -8,42 +5,59 @@ UDP_PORT         = 4210
 WIN_W, WIN_H     = 800, 600
 CAM_W, CAM_H     = 960, 540
 TARGET_FPS       = 50
-YOLO_INTERVAL    = 0.4    # seconds between YOLO inference calls
-SHAPE_LOCK_SECS  = 2.5    # seconds to hold a detection before allowing switch
-LOCK_CONF_THRESH = 0.45   # minimum YOLO confidence to lock a shape
-HAND_LENGTH_CM   = 19.0   # average adult male hand: wrist → middle fingertip
-HAND_BOX_PAD     = 20     # px padding around hand landmarks for YOLO crop
+YOLO_INTERVAL    = 0.4    
+SHAPE_LOCK_SECS  = 2.5    
+LOCK_CONF_THRESH = 0.30   
+HAND_LENGTH_CM   = 19.0   
+HAND_BOX_PAD     = 20     
 
-# ── YOLO class → shape primitive ─────────────────────────────────────────────
-# Only objects that can realistically be held in one hand
+# ── YOLOWorld class list → shape primitive ────────────────────────────────────
 YOLO_SHAPE_MAP = {
-    # narrow cylinders (pen/pencil → toothbrush in COCO)
-    "toothbrush":  "cylinder_narrow",
-    "knife":       "cylinder_narrow",
-    "fork":        "cylinder_narrow",
-    "spoon":       "cylinder_narrow",
-    "scissors":    "cylinder_narrow",
-    # wide cylinders
-    "bottle":      "cylinder_wide",
-    "cup":         "cylinder_wide",
-    "wine glass":  "cylinder_wide",
-    "bowl":        "cylinder_wide",
-    # spheres
-    "apple":       "sphere",
-    "orange":      "sphere",
-    "sports ball": "sphere",
-    "banana":      "sphere",
-    "donut":       "sphere",
-    # flat boxes
-    "cell phone":  "box",
-    "remote":      "box",
-    "mouse":       "box",
-    "book":        "box",
-    "sandwich":    "box",
-    "wallet":      "box",
+    "pen":               "cylinder_narrow",
+    "pencil":            "cylinder_narrow",
+    "marker":            "cylinder_narrow",
+    "stylus":            "cylinder_narrow",
+    "chopstick":         "cylinder_narrow",
+    "toothbrush":        "cylinder_narrow",
+    "knife":             "cylinder_narrow",
+    "fork":              "cylinder_narrow",
+    "spoon":             "cylinder_narrow",
+
+    "bottle":            "cylinder_wide",
+    "cup":               "cylinder_wide",
+    "mug":               "cylinder_wide",
+    "can":               "cylinder_wide",
+    "glass":             "cylinder_wide",
+    "thermos":           "cylinder_wide",
+    "flask":             "cylinder_wide",
+    "wine glass":        "cylinder_wide",
+    "bowl":              "cylinder_wide",
+
+    "apple":             "sphere",
+    "orange":            "sphere",
+    "orange fruit":      "sphere",
+    "ball":              "sphere",
+    "tennis ball":       "sphere",
+    "golf ball":         "sphere",
+    "baseball":          "sphere",
+    "basketball":        "sphere",
+    "sports ball":       "sphere",
+    "donut":             "sphere",
+
+    "phone":             "box",
+    "smartphone":        "box",
+    "book":              "box",
+    "wallet":            "box",
+    "remote":            "box",
+    "mouse":             "box",
+    "tablet":            "box",
+    "box":               "box",
+    "card":              "box",
+    "cell phone":        "box",
+    "sandwich":          "box",
 }
 
-# ── Shape display colours (BGR for OpenCV) ───────────────────────────────────
+# ── Shape display colours (BGR for OpenCV) ────────────────────────────────────
 SHAPE_2D_COLOR = {
     "sphere":          (80,  180, 255),
     "cylinder_narrow": (80,  230, 180),
@@ -60,7 +74,7 @@ LABEL_DISPLAY = {
     "none":            "???",
 }
 
-# ── Shared state (written by UDP + webcam threads, read by 3D thread) ────────
+# ── Shared state ──────────────────────────────────────────────────────────────
 state_lock   = threading.Lock()
 sensor_state = {
     "flex_index":     0.0,
@@ -72,15 +86,12 @@ sensor_state = {
     "last_rx":        0.0,
     "grip_angle_deg": 0.0,
     "grip_span_px":   100,
-    # YOLO
     "yolo_shape":     "none",
     "yolo_label":     "",
     "yolo_conf":      0.0,
     "yolo_box_cm":    (0.0, 0.0),
-    # shape lock
     "locked_shape":   "none",
     "locked_label":   "",
     "lock_until":     0.0,
-    # camera scale
     "px_per_cm":      30.0,
 }

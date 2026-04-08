@@ -1,11 +1,6 @@
-"""
-sensor.py — UDP listener, sensor classifier, dimension calculator
-"""
 import socket, json, time, threading
 from .config import state_lock, sensor_state, UDP_PORT
 
-
-# ── UDP listener ──────────────────────────────────────────────────────────────
 def udp_listener():
     sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
     sock.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
@@ -30,91 +25,160 @@ def udp_listener():
             print(f"[UDP] parse error: {e}")
 
 
-# ── Shape classifier (sensor fallback when YOLO has no detection) ─────────────
-def sensor_classify(fi, fm, ft, touch):
+# ════════════════════════════════════════════════════════════════════════════════
+# CLASS TO SHAPE MAPPING (Custom Model Classes → Hitbox Types)
+# ════════════════════════════════════════════════════════════════════════════════
+
+def class_to_shape(class_name: str) -> str:
     """
-    fi/fm/ft: normalised flex values (1=flat, 0=fully curled)
-    Returns shape string: sphere | cylinder_narrow | cylinder_wide | box | none
+    Map custom model class to hitbox shape type.
+    
+    Custom classes from classes.json:
+    - ball → sphere (adjustable by radius)
+    - pen → cylinder_narrow (thin, long)
+    - bottle, can, cup → cylinder_wide (fat, variable height)
+    - book, phone, remote, scissors → box (cuboid, variable dimensions)
+    
+    Args:
+        class_name: One of {ball, book, bottle, can, cup, pen, phone, remote, scissors}
+        
+    Returns:
+        Shape type: "sphere", "cylinder_narrow", "cylinder_wide", "box"
     """
-    ci  = 1.0 - fi   # index curl  (0=flat, 1=curled)
-    cm_ = 1.0 - fm   # middle curl
-    ct  = 1.0 - ft   # thumb curl
-
-    # Sphere: all three curled, cupping gesture
-    if ci > 0.5 and cm_ > 0.5 and ct > 0.35 and abs(ci - ct) < 0.35:
-        return "sphere"
-
-    # Narrow cylinder (pen): index+middle curled, thumb flatter than fingers
-    if ci > 0.30 and cm_ > 0.20 and ct < 0.65 and ci > ct:
-        return "cylinder_narrow"
-
-    # Wide cylinder (cup): index+middle curled, thumb moderately curled
-    if ci > 0.45 and cm_ > 0.45 and 0.15 < ct < 0.75:
-        return "cylinder_wide"
-
-    # Box: all fingers relatively flat
-    if ci < 0.35 and cm_ < 0.35 and ct < 0.35:
-        return "box"
-
-    # Ambiguous pinch → default to narrow cylinder (most common held object)
-    if ci > 0.3 and cm_ > 0.2:
-        return "cylinder_narrow"
-
-    return "none"
+    shape_map = {
+        "ball": "sphere",
+        "pen": "cylinder_narrow",
+        "bottle": "cylinder_wide",
+        "can": "cylinder_wide",
+        "cup": "cylinder_wide",
+        "book": "box",
+        "phone": "box",
+        "remote": "box",
+        "scissors": "box",
+    }
+    return shape_map.get(class_name, "box")
 
 
-# ── Dimension calculator ──────────────────────────────────────────────────────
-def get_dimensions(shape, fi, fm, ft, box_cm=(0.0, 0.0)):
+# ════════════════════════════════════════════════════════════════════════════════
+# FLEX-BASED DIMENSION CALCULATION (No Pose Estimation)
+# ════════════════════════════════════════════════════════════════════════════════
+
+def get_dimensions(shape: str, fi: float, fm: float, ft: float) -> dict:
     """
-    Combines YOLO bounding box (length/width) with flex sensor data (radius/thickness).
-    fi/fm/ft: 1=flat, 0=curled
-    box_cm: (width_cm, height_cm) of YOLO box, or (0,0) if unavailable
-    Returns dict of dimensions in metres.
+    Calculate hitbox dimensions based on shape type and flex sensor values.
+    
+    Pure flex-based logic: higher flex = larger dimensions
+    No vision bounding box, no hand pose estimation.
+    
+    Args:
+        shape: One of {"sphere", "cylinder_narrow", "cylinder_wide", "box"}
+        fi, fm, ft: Flex sensor values (0-1 normalized)
+                    0 = relaxed (open), 1 = fully flexed (closed)
+    
+    Returns:
+        dict with dimensions:
+        - Sphere: {"radius": X}
+        - Cylinder: {"radius": X, "height": Y}
+        - Box: {"width": X, "height": Y, "depth": Z}
     """
-    ci  = 1.0 - fi
-    cm_ = 1.0 - fm
-    ct  = 1.0 - ft
-    avg = (ci + cm_) / 2.0
-    bw, bh    = box_cm
-    box_valid = (bw > 3.0 and bh > 3.0)
-
+    
     if shape == "sphere":
-        r = round(((bw + bh) / 4.0) / 100.0, 3) if box_valid else 0.025 + avg * 0.055
-        return {"radius": max(0.020, min(r, 0.120))}
-
+        return _sphere_dims(fi, fm, ft)
     elif shape == "cylinder_narrow":
-        length = round(max(bw, bh) / 100.0, 3) if box_valid \
-                 else 0.08 + (1.0 - ci) * 0.07 + (1.0 - cm_) * 0.07
-        radius = 0.003 + ct * 0.008
-        return {
-            "radius": round(max(0.003, min(radius, 0.015)), 3),
-            "height": round(max(0.06,  min(length, 0.32)),  3),
-        }
-
+        return _cylinder_narrow_dims(fi, fm, ft)
     elif shape == "cylinder_wide":
-        if box_valid:
-            height = round(max(bw, bh) / 100.0, 3)
-            radius = round(min(bw, bh) / 200.0, 3)
-        else:
-            height = 0.07 + avg * 0.08
-            radius = 0.025 + ct * 0.04
-        return {
-            "radius": round(max(0.020, min(radius, 0.080)), 3),
-            "height": round(max(0.05,  min(height, 0.30)),  3),
-        }
-
+        return _cylinder_wide_dims(fi, fm, ft)
     elif shape == "box":
-        if box_valid:
-            depth = round(max(bw, bh) / 100.0, 3)
-            width = round(min(bw, bh) / 100.0, 3)
-        else:
-            width = 0.05 + ci * 0.08
-            depth = 0.08 + cm_ * 0.08
-        thick = 0.005 + ct * 0.015
-        return {
-            "width":  round(max(0.03, min(width, 0.20)), 3),
-            "height": round(max(0.004, min(thick, 0.04)), 3),
-            "depth":  round(max(0.04, min(depth, 0.35)), 3),
-        }
-
+        return _box_dims(fi, fm, ft)
+    
     return {}
+
+
+def _sphere_dims(fi: float, fm: float, ft: float) -> dict:
+    """
+    Sphere: radius scales with max flex value.
+    
+    The larger the flex, the bigger the sphere.
+    Range: 0.5cm (tiny marble) to 8cm (grapefruit)
+    """
+    max_flex = max(fi, fm, ft)
+    min_radius = 0.5
+    max_radius = 8.0
+    radius = min_radius + max_flex * (max_radius - min_radius)
+    
+    return {"radius": round(radius, 2)}
+
+
+def _cylinder_narrow_dims(fi: float, fm: float, ft: float) -> dict:
+    """
+    Narrow Cylinder (pen, toothbrush): thin and long.
+    
+    Height: scales with average of index and middle flex (hand spread)
+    Radius: fixed small value (pen is always thin)
+    Range: 5-20cm height, ~1mm radius
+    """
+    avg_flex = (fi + fm) / 2.0
+    min_height = 5.0
+    max_height = 20.0
+    height = min_height + avg_flex * (max_height - min_height)
+    
+    # Pen radius is always small (just varies slightly)
+    radius = 0.08 + ft * 0.02  # 0.8mm to 1.0mm
+    
+    return {
+        "radius": round(radius, 3),
+        "height": round(height, 2)
+    }
+
+
+def _cylinder_wide_dims(fi: float, fm: float, ft: float) -> dict:
+    """
+    Wide Cylinder (cup, bottle, can): fat and variable height.
+    
+    Radius: scales with max flex (how much you squeeze)
+    Height: scales with average flex
+    Range: 2-6cm radius, 8-25cm height
+    """
+    max_flex = max(fi, fm, ft)
+    avg_flex = (fi + fm) / 2.0
+    
+    # Radius: bigger squeeze = wider opening
+    min_radius = 2.0
+    max_radius = 6.0
+    radius = min_radius + max_flex * (max_radius - min_radius)
+    
+    # Height: depends on average finger flex
+    min_height = 8.0
+    max_height = 25.0
+    height = min_height + avg_flex * (max_height - min_height)
+    
+    return {
+        "radius": round(radius, 2),
+        "height": round(height, 2)
+    }
+
+
+def _box_dims(fi: float, fm: float, ft: float) -> dict:
+    """
+    Box/Cuboid (book, phone, remote, scissors): three independent dimensions.
+    
+    Width: scales with index finger flex
+    Height: scales with middle finger flex
+    Depth: scales with thumb flex
+    
+    Range: 4-20cm (width), 6-25cm (height), 1-15cm (depth)
+    """
+    # Index flex controls width
+    width = 4.0 + fi * 16.0  # 4-20cm
+    
+    # Middle flex controls height
+    height = 6.0 + fm * 19.0  # 6-25cm
+    
+    # Thumb flex controls depth
+    depth = 1.0 + ft * 14.0  # 1-15cm
+    
+    return {
+        "width": round(width, 2),
+        "height": round(height, 2),
+        "depth": round(depth, 2)
+    }

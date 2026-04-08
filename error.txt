@@ -1,0 +1,6 @@
+D:\GloveScan\main.py:255: DeprecationWarning: `Scene.dump(concatenate=True)` DEPRECATED FOR REMOVAL APRIL 2025: replace with `Scene.to_geometry()`
+  mesh = mesh.dump(concatenate=True)
+D:\GloveScan\venv\Lib\site-packages\trimesh\base.py:643: RuntimeWarning: Mean of empty slice
+  centroid = self.triangles_center.mean(axis=0)
+D:\GloveScan\venv\Lib\site-packages\numpy\_core\_methods.py:134: RuntimeWarning: invalid value encountered in divide
+  ret = um.true_divide(
